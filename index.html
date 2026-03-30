@@ -3,58 +3,40 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bé Học Toán Cùng Pony</title>
-    <!-- Tailwind CSS -->
+    <title>Bé Học Toán Cùng Pony - Có Âm Nhạc</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- React & ReactDOM -->
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <!-- Babel for JSX -->
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <!-- Canvas Confetti -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap');
-        
-        body {
-            font-family: 'Quicksand', sans-serif;
-            background-color: #FDF2F8;
-            margin: 0;
-            overflow-x: hidden;
-        }
-
+        body { font-family: 'Quicksand', sans-serif; background-color: #FDF2F8; margin: 0; overflow: hidden; }
         .pony-shadow { box-shadow: 0 15px 0 #FBCFE8; }
         .pony-button-shadow { box-shadow: 0 8px 0 #BE185D; }
         .pony-blue-shadow { box-shadow: 0 8px 0 #1D4ED8; }
         .pony-orange-shadow { box-shadow: 0 8px 0 #C2410C; }
-
-        /* Hiệu ứng rung rinh cho Pony */
-        @keyframes float {
-            0%, 100% { transform: translateY(0) rotate(0); }
-            50% { transform: translateY(-20px) rotate(5deg); }
-        }
+        @keyframes float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-15px) rotate(3deg); } }
         .animate-float { animation: float 3s ease-in-out infinite; }
-
-        /* Hiệu ứng hiện ra mượt mà */
-        @keyframes fadeIn {
-            from { opacity: 0; transform: scale(0.9); }
-            to { opacity: 1; transform: scale(1); }
-        }
-        .fade-in { animation: fadeIn 0.5s ease-out forwards; }
-
-        /* Thanh cuộn dễ thương */
-        .avatar-grid::-webkit-scrollbar { width: 6px; }
-        .avatar-grid::-webkit-scrollbar-thumb { background: #F9A8D4; border-radius: 10px; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
     </style>
 </head>
 <body>
     <div id="root"></div>
 
     <script type="text/babel">
-        const { useState, useEffect, useCallback } = React;
+        const { useState, useEffect, useCallback, useRef } = React;
 
         const PONY_AVATARS = ['🦄', '🌈', '💖', '🧁', '🎀', '🍭', '🦋', '☁️', '🌙', '☀️', '🌸', '💎', '🍎', '🎈', '⚡'];
+        
+        // Link âm thanh công cộng
+        const AUDIO_URLS = {
+            bg: 'https://assets.mixkit.co/music/preview/mixkit-funny-and-playful-8.mp3',
+            correct: 'https://assets.mixkit.co/sfx/preview/mixkit-winning-chime-2064.mp3',
+            wrong: 'https://assets.mixkit.co/sfx/preview/mixkit-wrong-answer-fail-notification-946.mp3'
+        };
 
         function App() {
             const [gameState, setGameState] = useState('START');
@@ -67,39 +49,54 @@
             const [feedback, setFeedback] = useState(null);
             const [quizIndex, setQuizIndex] = useState(0);
             const [quizCorrectCount, setQuizCorrectCount] = useState(0);
+            const [isMuted, setIsMuted] = useState(false);
+
+            // Refs cho âm thanh
+            const bgMusicRef = useRef(new Audio(AUDIO_URLS.bg));
+            const correctSfxRef = useRef(new Audio(AUDIO_URLS.correct));
+            const wrongSfxRef = useRef(new Audio(AUDIO_URLS.wrong));
+
+            useEffect(() => {
+                bgMusicRef.current.loop = true;
+                bgMusicRef.current.volume = 0.3;
+                return () => bgMusicRef.current.pause();
+            }, []);
+
+            useEffect(() => {
+                if (isMuted) {
+                    bgMusicRef.current.pause();
+                } else if (gameState === 'PLAYING') {
+                    bgMusicRef.current.play().catch(() => {});
+                }
+            }, [isMuted, gameState]);
+
+            const playSfx = (type) => {
+                if (isMuted) return;
+                const sfx = type === 'correct' ? correctSfxRef.current : wrongSfxRef.current;
+                sfx.currentTime = 0;
+                sfx.play().catch(() => {});
+            };
 
             const generateQuestion = useCallback(() => {
                 const types = ['ADD', 'SUB', 'MUL', 'DIV', 'COMPARE'];
                 const type = types[Math.floor(Math.random() * types.length)];
-                let text = '';
-                let ans = '';
+                let text = '', ans = '';
 
                 if (type === 'ADD') {
-                    const a = Math.floor(Math.random() * 80) + 10;
-                    const b = Math.floor(Math.random() * (99 - a)) + 1;
-                    text = `${a} + ${b}`;
-                    ans = (a + b).toString();
+                    const a = Math.floor(Math.random() * 80) + 10, b = Math.floor(Math.random() * (99 - a)) + 1;
+                    text = `${a} + ${b}`; ans = (a + b).toString();
                 } else if (type === 'SUB') {
-                    const a = Math.floor(Math.random() * 80) + 20;
-                    const b = Math.floor(Math.random() * (a - 1)) + 1;
-                    text = `${a} - ${b}`;
-                    ans = (a - b).toString();
+                    const a = Math.floor(Math.random() * 80) + 20, b = Math.floor(Math.random() * (a - 1)) + 1;
+                    text = `${a} - ${b}`; ans = (a - b).toString();
                 } else if (type === 'MUL') {
-                    const a = [2, 3, 4, 5][Math.floor(Math.random() * 4)];
-                    const b = Math.floor(Math.random() * 10) + 1;
-                    text = `${a} × ${b}`;
-                    ans = (a * b).toString();
+                    const a = [2, 3, 4, 5][Math.floor(Math.random() * 4)], b = Math.floor(Math.random() * 10) + 1;
+                    text = `${a} × ${b}`; ans = (a * b).toString();
                 } else if (type === 'DIV') {
-                    const a = [2, 3, 4, 5][Math.floor(Math.random() * 4)];
-                    const b = Math.floor(Math.random() * 10) + 1;
-                    const product = a * b;
-                    text = `${product} : ${a}`;
-                    ans = b.toString();
+                    const a = [2, 3, 4, 5][Math.floor(Math.random() * 4)], b = Math.floor(Math.random() * 10) + 1;
+                    text = `${a * b} : ${a}`; ans = b.toString();
                 } else {
-                    const a = Math.floor(Math.random() * 100);
-                    const b = Math.floor(Math.random() * 100);
-                    text = `${a} ... ${b}`;
-                    ans = a > b ? '>' : a < b ? '<' : '=';
+                    const a = Math.floor(Math.random() * 100), b = Math.floor(Math.random() * 100);
+                    text = `${a} ... ${b}`; ans = a > b ? '>' : a < b ? '<' : '=';
                 }
 
                 const options = [ans];
@@ -110,62 +107,45 @@
                     while (options.length < 4) {
                         const offset = Math.floor(Math.random() * 20) - 10;
                         const wrong = (numericAns + offset).toString();
-                        if (wrong !== ans && parseInt(wrong) >= 0 && !options.includes(wrong)) {
-                            options.push(wrong);
-                        }
+                        if (wrong !== ans && parseInt(wrong) >= 0 && !options.includes(wrong)) options.push(wrong);
                     }
                 }
-                
                 return { text, ans, options: options.sort(() => Math.random() - 0.5) };
             }, []);
 
             const startNewGame = (mode) => {
-                setGameMode(mode);
-                setScore(0);
-                setQuizIndex(0);
-                setQuizCorrectCount(0);
-                setGameState('PLAYING');
-                setQuestion(generateQuestion());
-                setTimeLeft(30);
+                setGameMode(mode); setScore(0); setQuizIndex(0); setQuizCorrectCount(0);
+                setGameState('PLAYING'); setQuestion(generateQuestion()); setTimeLeft(30);
                 setFeedback(null);
+                if (!isMuted) bgMusicRef.current.play().catch(() => {});
             };
 
             const triggerFireworks = () => {
-                const duration = 2 * 1000;
-                const animationEnd = Date.now() + duration;
                 const colors = ['#FFD1DC', '#E0BBE4', '#B2CEFE', '#D0F0C0', '#FFF9E6'];
-                const interval = setInterval(function() {
-                    const timeLeft = animationEnd - Date.now();
-                    if (timeLeft <= 0) return clearInterval(interval);
-                    confetti({ particleCount: 40, colors, origin: { x: Math.random(), y: Math.random() - 0.2 } });
+                const interval = setInterval(() => {
+                    confetti({ particleCount: 30, colors, origin: { x: Math.random(), y: Math.random() - 0.2 } });
                 }, 200);
+                setTimeout(() => clearInterval(interval), 1500);
             };
 
             const handleAnswer = (answer) => {
                 if (feedback) return;
                 const isCorrect = answer === question.ans;
                 if (isCorrect) {
-                    setFeedback('CORRECT');
-                    setScore(s => s + 10);
-                    setQuizCorrectCount(c => c + 1);
-                    triggerFireworks();
+                    setFeedback('CORRECT'); setScore(s => s + 10); setQuizCorrectCount(c => c + 1);
+                    playSfx('correct'); triggerFireworks();
                 } else {
-                    setFeedback('WRONG');
+                    setFeedback('WRONG'); playSfx('wrong');
                 }
 
                 setTimeout(() => {
                     if (gameMode === 'SPEED') {
-                        setQuestion(generateQuestion());
-                        setTimeLeft(30);
-                        setFeedback(null);
+                        setQuestion(generateQuestion()); setTimeLeft(30); setFeedback(null);
                     } else {
                         if (quizIndex < 9) {
-                            setQuizIndex(i => i + 1);
-                            setQuestion(generateQuestion());
-                            setFeedback(null);
+                            setQuizIndex(i => i + 1); setQuestion(generateQuestion()); setFeedback(null);
                         } else {
-                            setGameState('QUIZ_RESULT');
-                            setFeedback(null);
+                            setGameState('QUIZ_RESULT'); setFeedback(null);
                         }
                     }
                 }, 1500);
@@ -176,14 +156,21 @@
                 if (gameState === 'PLAYING' && gameMode === 'SPEED' && timeLeft > 0 && !feedback) {
                     timer = setInterval(() => setTimeLeft(t => t - 1), 1000);
                 } else if (timeLeft === 0 && gameMode === 'SPEED') {
-                    setGameState('GAMEOVER');
-                    setFeedback(null);
+                    setGameState('GAMEOVER'); setFeedback(null);
                 }
                 return () => clearInterval(timer);
             }, [gameState, timeLeft, feedback, gameMode]);
 
             return (
                 <div className="min-h-screen w-full flex flex-col items-center justify-center p-4 relative overflow-hidden">
+                    {/* Nút Loa */}
+                    <button 
+                        onClick={() => setIsMuted(!isMuted)} 
+                        className="fixed top-4 right-4 z-50 bg-white/80 p-3 rounded-full shadow-lg text-2xl hover:scale-110 transition-transform"
+                    >
+                        {isMuted ? '🔇' : '🔊'}
+                    </button>
+
                     {/* Trang trí nền */}
                     <div className="fixed inset-0 pointer-events-none opacity-20">
                         <span className="absolute top-10 left-10 text-6xl">☁️</span>
@@ -199,7 +186,7 @@
                                 <div className="text-9xl animate-float drop-shadow-xl">🦄</div>
                                 <h1 className="text-4xl font-black text-[#DB2777] tracking-tight">TOÁN CẦU VỒNG</h1>
                                 <p className="text-lg font-semibold text-purple-500">Cùng Pony học toán thật vui!</p>
-                                <button onClick={() => setGameState('PROFILE')} className="w-full py-5 bg-gradient-to-r from-[#F472B6] to-[#A78BFA] text-white text-2xl font-bold rounded-3xl pony-button-shadow flex items-center justify-center gap-2 hover:scale-105 transition-transform">
+                                <button onClick={() => setGameState('PROFILE')} className="w-full py-5 bg-gradient-to-r from-[#F472B6] to-[#A78BFA] text-white text-2xl font-bold rounded-3xl pony-button-shadow hover:scale-105 transition-transform">
                                     BẮT ĐẦU NGAY ➔
                                 </button>
                             </div>
@@ -212,32 +199,14 @@
                                     <p className="text-purple-500 font-medium">Nhập tên và chọn biểu tượng nhé!</p>
                                 </div>
                                 <div className="space-y-4">
-                                    <input 
-                                        type="text" 
-                                        value={playerName} 
-                                        onChange={(e) => setPlayerName(e.target.value)} 
-                                        placeholder="Tên của bé..." 
-                                        className="w-full px-6 py-5 bg-pink-50 border-4 border-dashed border-pink-200 rounded-3xl focus:outline-none focus:border-[#F472B6] text-xl font-bold text-pink-600" 
-                                    />
-                                    <div className="grid grid-cols-5 gap-3 max-h-40 overflow-y-auto p-2 avatar-grid">
+                                    <input type="text" value={playerName} onChange={(e) => setPlayerName(e.target.value)} placeholder="Tên của bé..." className="w-full px-6 py-5 bg-pink-50 border-4 border-dashed border-pink-200 rounded-3xl focus:outline-none focus:border-[#F472B6] text-xl font-bold text-pink-600" />
+                                    <div className="grid grid-cols-5 gap-3 max-h-40 overflow-y-auto p-2">
                                         {PONY_AVATARS.map(avatar => (
-                                            <button 
-                                                key={avatar} 
-                                                onClick={() => setSelectedAvatar(avatar)} 
-                                                className={`text-3xl p-3 rounded-2xl transition-all ${selectedAvatar === avatar ? 'bg-[#F9A8D4] scale-110 shadow-lg ring-4 ring-white' : 'bg-pink-50 hover:bg-pink-100'}`}
-                                            >
-                                                {avatar}
-                                            </button>
+                                            <button key={avatar} onClick={() => setSelectedAvatar(avatar)} className={`text-3xl p-3 rounded-2xl transition-all ${selectedAvatar === avatar ? 'bg-[#F9A8D4] scale-110 shadow-lg ring-4 ring-white' : 'bg-pink-50 hover:bg-pink-100'}`}>{avatar}</button>
                                         ))}
                                     </div>
                                 </div>
-                                <button 
-                                    onClick={() => setGameState('MODE_SELECT')} 
-                                    disabled={!playerName.trim()} 
-                                    className={`w-full py-5 text-white text-2xl font-bold rounded-3xl transition-all flex items-center justify-center gap-2 ${playerName.trim() ? 'bg-gradient-to-r from-[#60A5FA] to-[#A78BFA] pony-blue-shadow' : 'bg-gray-300 cursor-not-allowed'}`}
-                                >
-                                    TIẾP TỤC ➔
-                                </button>
+                                <button onClick={() => setGameState('MODE_SELECT')} disabled={!playerName.trim()} className={`w-full py-5 text-white text-2xl font-bold rounded-3xl transition-all ${playerName.trim() ? 'bg-gradient-to-r from-[#60A5FA] to-[#A78BFA] pony-blue-shadow' : 'bg-gray-300 cursor-not-allowed'}`}>TIẾP TỤC ➔</button>
                             </div>
                         )}
 
@@ -254,28 +223,25 @@
                                         <span className="text-2xl font-black">THỬ THÁCH (10 CÂU)</span>
                                     </button>
                                 </div>
+                                <button onClick={() => setGameState('PROFILE')} className="text-pink-500 font-bold underline mt-4">Quay lại</button>
                             </div>
                         )}
 
                         {gameState === 'PLAYING' && (
                             <div className="space-y-8">
                                 <div className="flex justify-between items-center">
+                                    <button onClick={() => setGameState('MODE_SELECT')} className="bg-white p-2 rounded-full shadow border-2 border-pink-200 text-2xl hover:scale-110 transition-transform">🏠</button>
                                     <div className="flex items-center gap-2 bg-pink-100 px-4 py-2 rounded-full text-pink-600 font-bold border-2 border-pink-200">
                                         <span className="text-2xl">{selectedAvatar}</span>
                                         <span className="max-w-[80px] truncate">{playerName}</span>
                                     </div>
                                     {gameMode === 'SPEED' ? (
-                                        <div className="flex gap-2">
-                                            <div className="flex items-center gap-2 bg-purple-100 px-4 py-2 rounded-full text-purple-600 font-bold border-2 border-purple-200">
-                                                <span>🏆 {score}</span>
-                                            </div>
-                                            <div className={`flex items-center gap-2 px-4 py-2 rounded-full font-bold border-2 ${timeLeft < 10 ? 'bg-red-100 text-red-600 border-red-200 animate-pulse' : 'bg-blue-100 text-blue-600 border-blue-200'}`}>
-                                                <span>⏱️ {timeLeft}s</span>
-                                            </div>
+                                        <div className={`flex items-center gap-2 px-4 py-2 rounded-full font-bold border-2 ${timeLeft < 10 ? 'bg-red-100 text-red-600 border-red-200 animate-pulse' : 'bg-blue-100 text-blue-600 border-blue-200'}`}>
+                                            <span>⏱️ {timeLeft}s</span>
                                         </div>
                                     ) : (
                                         <div className="bg-blue-100 px-4 py-2 rounded-full text-blue-600 font-bold border-2 border-blue-200">
-                                            CÂU {quizIndex + 1}/10
+                                            {quizIndex + 1}/10
                                         </div>
                                     )}
                                 </div>
@@ -284,19 +250,14 @@
                                     <div className="text-6xl font-black text-purple-700">{question.text} = ?</div>
                                     {feedback && (
                                         <div className={`absolute inset-0 flex items-center justify-center rounded-[28px] text-white font-black text-4xl fade-in ${feedback === 'CORRECT' ? 'bg-green-500/90' : 'bg-red-500/90'}`}>
-                                            {feedback === 'CORRECT' ? 'TUYỆT VỜI! ✨' : 'CỐ LÊN BÉ! 🌈'}
+                                            {feedback === 'CORRECT' ? 'ĐÚNG RỒI! ✨' : 'CỐ LÊN! 🌈'}
                                         </div>
                                     )}
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-4">
                                     {question.options.map((opt, idx) => (
-                                        <button 
-                                            key={idx} 
-                                            onClick={() => handleAnswer(opt)} 
-                                            disabled={!!feedback} 
-                                            className="py-6 bg-white border-4 border-pink-200 rounded-3xl text-3xl font-black text-purple-600 hover:bg-pink-50 transition-all active:scale-95 shadow-md"
-                                        >
+                                        <button key={idx} onClick={() => handleAnswer(opt)} disabled={!!feedback} className="py-6 bg-white border-4 border-pink-200 rounded-3xl text-3xl font-black text-purple-600 hover:bg-pink-50 transition-all active:scale-95 shadow-md">
                                             {opt}
                                         </button>
                                     ))}
@@ -309,22 +270,19 @@
                                 <span className="text-8xl animate-float inline-block">{selectedAvatar}</span>
                                 <h2 className="text-4xl font-black text-[#DB2777] uppercase">{playerName}</h2>
                                 <div className="py-10 bg-gradient-to-b from-pink-50 to-purple-50 rounded-[40px] border-4 border-pink-200">
-                                    <p className="text-2xl text-purple-400 font-bold">KẾT QUẢ:</p>
+                                    <p className="text-2xl text-purple-400 font-bold uppercase">KẾT QUẢ:</p>
                                     <p className="text-7xl font-black text-pink-500">
                                         {gameState === 'GAMEOVER' ? score : `${quizCorrectCount}/10`}
                                     </p>
-                                    {gameState === 'QUIZ_RESULT' && (
-                                        <p className="text-xl font-bold text-purple-400 mt-2">Đúng {quizCorrectCount * 10}%</p>
-                                    )}
                                 </div>
-                                <button onClick={() => setGameState('MODE_SELECT')} className="w-full py-5 bg-gradient-to-r from-[#F472B6] to-[#A78BFA] text-white text-2xl font-bold rounded-3xl pony-button-shadow flex items-center justify-center gap-3 hover:scale-105 transition-transform">
+                                <button onClick={() => setGameState('MODE_SELECT')} className="w-full py-5 bg-gradient-to-r from-[#F472B6] to-[#A78BFA] text-white text-2xl font-bold rounded-3xl pony-button-shadow hover:scale-105 transition-transform">
                                     🔄 CHƠI LẠI
                                 </button>
                             </div>
                         )}
                     </div>
 
-                    <div className="mt-8 text-pink-400 text-sm font-bold tracking-widest uppercase flex items-center gap-2">
+                    <div className="mt-8 text-pink-400 text-sm font-bold tracking-widest uppercase">
                         ✨ Phép thuật toán học cùng Pony ✨
                     </div>
                 </div>
